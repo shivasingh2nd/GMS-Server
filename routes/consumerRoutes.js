@@ -8,6 +8,7 @@ import {
   lookupConsumer,
   updateConsumer,
 } from "../controllers/consumerController.js";
+import { listDueConsumers } from "../controllers/dueConsumerController.js";
 import { protect } from "../middleware/auth.js";
 
 const router = Router();
@@ -15,6 +16,7 @@ const router = Router();
 router.use(protect);
 
 router.get("/lookup", lookupConsumer);
+router.get("/due", listDueConsumers);
 router.post("/import", importConsumers);
 router.post("/", createConsumer);
 router.get("/", listConsumers);
