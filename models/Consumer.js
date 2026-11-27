@@ -18,6 +18,10 @@ const consumerSchema = new mongoose.Schema(
     fatherName: { type: String, required: false, trim: true },
     phone: { type: String, required: false, trim: true },
     address: { type: String, required: false, trim: true },
+    // Blocked consumers cannot get new DACs until unblocked from the DAC entry page.
+    isBlocked: { type: Boolean, default: false },
+    blockRemarks: { type: String, required: false, trim: true },
+    blockedAt: { type: Date, default: null },
     isDeleted: { type: Boolean, default: false, index: true },
     deletedAt: { type: Date, default: null },
   },

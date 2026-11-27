@@ -8,6 +8,7 @@ import {
   lookupConsumer,
   updateConsumer,
 } from "../controllers/consumerController.js";
+import { blockConsumer, unblockConsumer } from "../controllers/consumerBlockController.js";
 import { listDueConsumers } from "../controllers/dueConsumerController.js";
 import { protect } from "../middleware/auth.js";
 
@@ -21,6 +22,8 @@ router.post("/import", importConsumers);
 router.post("/", createConsumer);
 router.get("/", listConsumers);
 router.get("/:id", getConsumer);
+router.put("/:id/block", blockConsumer);
+router.put("/:id/unblock", unblockConsumer);
 router.put("/:id", updateConsumer);
 router.delete("/:id", deleteConsumer);
 

@@ -62,6 +62,8 @@ export const listDueConsumers = async (req, res) => {
       name: 1,
       phone: 1,
       distributor: 1,
+      isBlocked: 1,
+      blockRemarks: 1,
     };
 
     const pipeline = [
@@ -99,6 +101,8 @@ export const listDueConsumers = async (req, res) => {
           name: "$consumer.name",
           phone: "$consumer.phone",
           distributor: "$consumer.distributor",
+          isBlocked: "$consumer.isBlocked",
+          blockRemarks: "$consumer.blockRemarks",
           lastDacDate: 1,
           dueDate: 1,
           neverBooked: { $literal: false },

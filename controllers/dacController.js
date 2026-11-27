@@ -145,6 +145,16 @@ export const createDac = async (req, res) => {
           }
         }
 
+        if (consumer.isBlocked) {
+          const err = new Error("This consumer is blocked. Unblock them to save a DAC.");
+          err.status = 409;
+          err.payload = {
+            consumerBlocked: true,
+            blockRemarks: consumer.blockRemarks || "",
+          };
+          throw err;
+        }
+
         const intervalCheck = await assertIntervalElapsed(
           owner,
           consumer._id,
@@ -329,6 +339,13 @@ export const updateDac = async (req, res) => {
         );
         if (!consumer) {
           return res.status(404).json({ message: "Consumer not found" });
+        }
+        if (consumer.isBlocked) {
+          return res.status(409).json({
+            message: "This consumer is blocked. Unblock them before moving a DAC to them.",
+            consumerBlocked: true,
+            blockRemarks: consumer.blockRemarks || "",
+          });
         }
         updates.consumer = consumer._id;
         targetConsumerId = consumer._id;
