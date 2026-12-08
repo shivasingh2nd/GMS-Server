@@ -180,3 +180,45 @@ describe("due consumers", () => {
     expect((await call(owner, { distributor: "nope" })).statusCode).toBe(400);
   });
 });
+
+describe("due consumers: 605010 scenario", () => {
+  it("only the latest DAC counts, and a new DAC removes the consumer", async () => {
+    const { owner, distributor } = await setup();
+    const consumer = await makeConsumer(owner, distributor, "605010");
+    await makeDac(owner, distributor, consumer, "D1", "2026-06-10T00:00:00Z", { intervalDays: 25 });
+    await makeDac(owner, distributor, consumer, "D2", "2026-07-12T00:00:00Z", { intervalDays: 25 });
+    await makeDac(owner, distributor, consumer, "D3", "2026-07-15T00:00:00Z", { intervalDays: 30 });
+
+    // 15/07 + 30 days = 14/08/2026
+    expect((await call(owner, { today: "2026-08-13" })).body.total).toBe(0);
+    const onDay = await call(owner, { today: "2026-08-14" });
+    expect(onDay.body.items.map((r) => r.consumerNumber)).toEqual(["605010"]);
+    expect(onDay.body.items[0].lastDacDate.toISOString()).toBe("2026-07-15T00:00:00.000Z");
+
+    const dec = await call(owner, { today: "2026-12-07" });
+    expect(dec.body.total).toBe(1);
+    expect(dec.body.items[0].lastDacDate.toISOString()).toBe("2026-07-15T00:00:00.000Z");
+
+    await makeDac(owner, distributor, consumer, "D4", "2026-12-07T00:00:00Z", { intervalDays: 25 });
+    expect((await call(owner, { today: "2026-12-07" })).body.total).toBe(0);
+    // ... and returns once the new interval has passed (07/12 + 25 = 01/01/2027)
+    expect((await call(owner, { today: "2027-01-01" })).body.total).toBe(1);
+  });
+});
+
+describe("due consumers: export mode", () => {
+  it("all=true returns every row instead of one page", async () => {
+    const { owner, distributor } = await setup();
+    for (let i = 1; i <= 5; i += 1) {
+      const consumer = await makeConsumer(owner, distributor, `C${i}`);
+      await makeDac(owner, distributor, consumer, `D${i}`, "2026-01-01T00:00:00Z");
+    }
+    const paged = await call(owner, { today: "2026-06-01", limit: "2" });
+    expect(paged.body.items).toHaveLength(2);
+    expect(paged.body.total).toBe(5);
+
+    const all = await call(owner, { today: "2026-06-01", limit: "2", all: "true" });
+    expect(all.body.items).toHaveLength(5);
+    expect(all.body.total).toBe(5);
+  });
+});

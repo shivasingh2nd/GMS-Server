@@ -8,6 +8,8 @@ import { ownedFilter } from "../utils/ownedFilter.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+// Export mode returns every matching row in one query; capped to protect the server.
+const EXPORT_CAP = 20000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isTrue(value) {
@@ -32,7 +34,8 @@ function resolveToday(raw) {
  *      <= today. Only this small set is joined with consumers.
  *   2. Optional (includeNever): union in consumers that have no DAC at all.
  *      Skipped by default, because it scans the whole consumer master.
- *   3. $facet returns the page and the total together; distributor names are
+ *   3. $facet returns the page (or, with all=true for exports, every row up to
+ *      a cap) and the total together; distributor names are
  *      joined for the page rows only.
  */
 export const listDueConsumers = async (req, res) => {
@@ -51,6 +54,7 @@ export const listDueConsumers = async (req, res) => {
     }
 
     const includeNever = isTrue(req.query.includeNeverBooked);
+    const exportAll = isTrue(req.query.all);
     const page = Math.max(1, Number.parseInt(String(req.query.page || "1"), 10) || 1);
     const requestedLimit =
       Number.parseInt(String(req.query.limit || String(DEFAULT_LIMIT)), 10) || DEFAULT_LIMIT;
@@ -148,8 +152,9 @@ export const listDueConsumers = async (req, res) => {
         items: [
           // Longest-waiting first; never-booked consumers (when shown) last.
           { $sort: { neverBooked: 1, dueDate: 1, consumerNumber: 1 } },
-          { $skip: (page - 1) * limit },
-          { $limit: limit },
+          ...(exportAll
+            ? [{ $limit: EXPORT_CAP }]
+            : [{ $skip: (page - 1) * limit }, { $limit: limit }]),
           {
             $lookup: {
               from: Distributor.collection.name,
@@ -167,11 +172,12 @@ export const listDueConsumers = async (req, res) => {
     });
 
     const [result] = await Dac.aggregate(pipeline);
+    const items = result?.items ?? [];
     res.json({
-      items: result?.items ?? [],
+      items,
       total: result?.total?.[0]?.n ?? 0,
-      page,
-      limit,
+      page: exportAll ? 1 : page,
+      limit: exportAll ? items.length : limit,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
